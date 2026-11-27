@@ -21,4 +21,4 @@ const firebaseConfig = {
 //  "https://masjid-notify.<sizning-nomingiz>.workers.dev"
 //  Bo'sh qolsa — sayt ishlayveradi, faqat Telegram xabarlari ketmaydi.
 // ============================================================
-const NOTIFY_URL = "";
+const NOTIFY_URL = "https://masjid-notify.lazizoazizo8.workers.dev/";
