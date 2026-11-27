@@ -1802,6 +1802,22 @@ lightboxModal?.addEventListener('touchend', (e) => {
 }, { passive: true });
 
 
+// ============ TELEGRAM NOTIFY (via Cloudflare Worker) ============
+// Bot tokeni brauzerda saqlanmaydi. NOTIFY_URL firebase-config.js da beriladi.
+function notifyAdmins(type, data) {
+  try {
+    const url = (typeof NOTIFY_URL !== 'undefined') ? NOTIFY_URL : '';
+    if (!url) return;
+    fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type, data })
+    }).catch(err => console.warn('Telegram xabarnoma yuborilmadi:', err));
+  } catch (e) {
+    console.warn('notifyAdmins xatosi:', e);
+  }
+}
+
 // ============ DUA REQUEST FORM + TELEGRAM BOT ============
 document.getElementById('dua-form')?.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -1843,36 +1859,8 @@ document.getElementById('dua-form')?.addEventListener('submit', async (e) => {
       });
     }
 
-    // 2. Format Telegram message & date
-    const subDay = String(now.getDate()).padStart(2, '0');
-    const subMonth = String(now.getMonth() + 1).padStart(2, '0');
-    const subYear = now.getFullYear();
-    const subHours = String(now.getHours()).padStart(2, '0');
-    const subMins = String(now.getMinutes()).padStart(2, '0');
-    const submissionTime = `${subDay}.${subMonth}.${subYear} ${subHours}:${subMins}`;
-
-    const nextFriday = new Date(now);
-    let daysUntilFriday = (5 - now.getDay() + 7) % 7;
-    if (now.getDay() === 5 && (hours > 13 || (hours === 13 && minutes > 0))) {
-      daysUntilFriday = 7;
-    }
-    nextFriday.setDate(now.getDate() + daysUntilFriday);
-    const friDay = String(nextFriday.getDate()).padStart(2, '0');
-    const friMonth = String(nextFriday.getMonth() + 1).padStart(2, '0');
-    const hashtag = `#Juma_${friDay}_${friMonth}_${nextFriday.getFullYear()}`;
-
-    // Telegram bot token & chats
-    const botToken = atob('ODk2NTgwMDcyMjpBQUVYOGk2UmdEdndDTWxYWnVPLXZrMFdpNFM2OXZrZTlGWQ==');
-    const chatIds = [atob('ODIyMDMzOTY1'), atob('MjkwODAzMzAw'), atob('ODI0NjM4NDk0Ng==')];
-    const tgText = `🤲 Yangi duo so'rovi:\n\n👤 Ism: ${userName}\n📝 Matn: ${messageInput}\n\n🕒 Vaqt: ${submissionTime}\n🔖 Xeshteg: ${hashtag}`;
-
-    chatIds.forEach(chatId => {
-      fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ chat_id: chatId, text: tgText })
-      }).catch(console.error);
-    });
+    // 2. Telegram xabarnomasi (bot tokeni serverda — Cloudflare Worker)
+    notifyAdmins('dua', { name: userName, message: messageInput });
 
     document.getElementById('dua-form').reset();
     const successEl = document.getElementById('dua-success');
@@ -2386,25 +2374,11 @@ document.getElementById('subscription-form')?.addEventListener('submit', async (
       await db.ref('subscriptions').push(subData);
     }
 
-    // Send Telegram Notification to Mosque Admins
-    try {
-      const tgText = encodeURIComponent(
-        `📖 <b>#YANGI_DINIY_MATBUOT_OBUNA</b>\n\n` +
-        `👤 <b>Ism:</b> ${name}\n` +
-        `📞 <b>Telefon:</b> ${phone}\n` +
-        `📚 <b>Nashrlar:</b> ${selectedTitles.join(', ')}\n` +
-        `💰 <b>Umumiy summa:</b> ${totalSum.toLocaleString('ru-RU')} so'm\n` +
-        `🚚 <b>Yetkazish:</b> ${delivery}\n` +
-        `📍 <b>Manzil:</b> ${address}\n` +
-        `⏱ <b>Vaqt:</b> ${new Date().toLocaleString('uz-UZ')}`
-      );
-      // Send Telegram Notification to all Mosque Admins
-      const _bt = '8965800722:AAEX8i6RgDvwCMlXZuO-vk0Wi4S69vke9FY';
-      const _adminChatIds = ['822033965', '290803300', '8246384946'];
-      _adminChatIds.forEach(cId => {
-        fetch(`https://api.telegram.org/bot${_bt}/sendMessage?chat_id=${cId}&text=${tgText}&parse_mode=HTML`).catch(()=>{});
-      });
-    } catch (e) {}
+    // Telegram xabarnomasi (bot tokeni serverda — Cloudflare Worker)
+    notifyAdmins('subscription', {
+      name, phone, publications: selectedTitles, total_price: totalSum,
+      delivery_method: delivery, address
+    });
 
     if (successMsg) {
       successMsg.classList.remove('hidden');

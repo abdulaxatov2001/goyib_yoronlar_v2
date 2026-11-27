@@ -13,3 +13,12 @@ const firebaseConfig = {
     appId: "1:607943091616:web:1aa14cb0c530cd78b270c5",
     measurementId: "G-S4HY09VZSJ"
 };
+
+// ============================================================
+//  TELEGRAM XABARNOMA MANZILI (Cloudflare Worker)
+//  Bot tokeni shu Worker ichida maxfiy saqlanadi, saytda emas.
+//  Worker joylangach, uning manzilini shu yerga yozing, masalan:
+//  "https://masjid-notify.<sizning-nomingiz>.workers.dev"
+//  Bo'sh qolsa — sayt ishlayveradi, faqat Telegram xabarlari ketmaydi.
+// ============================================================
+const NOTIFY_URL = "";

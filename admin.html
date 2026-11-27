@@ -33,7 +33,8 @@
     <!-- Firebase SDK -->
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-    <script src="firebase-config.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script src="firebase-config.js?v=1795784686"></script>
 
     <style>
         body { background-color: #f3f4f6; color: #1f2937; }
@@ -83,27 +84,13 @@
             <div id="fb-status" class="mb-4 text-sm text-red-600 font-medium hidden"></div>
             
             <div id="step1">
-                <div class="mb-6">
-                    <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Username</label>
-                    <input type="text" id="username" placeholder="Admin username...">
-                </div>
-                <button id="login-btn" onclick="doLogin()" class="w-full bg-brand-gold hover:bg-yellow-500 text-brand-dark font-bold py-3 rounded-lg flex items-center justify-center gap-2 transition-colors">
-                    <i class="fas fa-sign-in-alt"></i> Kirish
+                <p class="text-gray-600 text-sm mb-6 text-center">Admin panelga faqat ro'yxatdagi Google akkauntlar bilan kirish mumkin.</p>
+                <button id="login-btn" onclick="doLogin()" class="w-full bg-white border border-gray-300 hover:bg-gray-50 text-gray-800 font-bold py-3 rounded-lg flex items-center justify-center gap-3 transition-colors">
+                    <i class="fab fa-google text-red-500"></i> Google bilan kirish
                 </button>
             </div>
 
-            <div id="step2" style="display:none">
-                <div class="mb-6 text-center">
-                    <p class="text-gray-600 text-sm mb-4">Telegram bot orqali yuborilgan 4 xonali kodni kiriting.</p>
-                    <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 text-left">Tasdiqlash kodi</label>
-                    <input type="number" id="tgcode" placeholder="Masalan: 1234">
-                </div>
-                <button id="verify-btn" onclick="verifyCode()" class="w-full bg-brand-green hover:bg-green-900 text-white font-bold py-3 rounded-lg flex items-center justify-center gap-2 transition-colors">
-                    <i class="fas fa-check"></i> Tasdiqlash
-                </button>
-            </div>
-            
-            <div id="login-err" class="msg error"><i class="fas fa-exclamation-circle"></i> Noto'g'ri username yoki kod!</div>
+            <div id="login-err" class="msg error"><i class="fas fa-exclamation-circle"></i> Kirishda xatolik!</div>
         </div>
     </div>
 
@@ -151,19 +138,19 @@
         <main class="flex-1 overflow-y-auto bg-white p-4 md:p-6 relative pb-20 md:pb-6">
             <div id="admin-fb-status" class="mb-4 text-sm text-red-600 font-medium hidden"></div>
 
-            <!-- TAB: ADMINS (Only for azizbek) -->
+            <!-- TAB: ADMINS (faqat asosiy adminlar uchun) -->
             <div id="tab-admins" class="tab-content max-w-4xl">
                 <h2 class="text-xl md:text-2xl font-bold text-gray-800 mb-4">Adminlarni Boshqarish</h2>
                 <div class="bg-gray-50 p-4 md:p-6 rounded-xl border border-gray-200 mb-6">
                     <h3 class="font-bold text-brand-green mb-3">Yangi Admin Qo'shish</h3>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Username</label>
-                            <input type="text" id="new-admin-username" placeholder="Masalan: eldorbek">
+                            <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Google email</label>
+                            <input type="email" id="new-admin-email" placeholder="Masalan: eldorbek@gmail.com">
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Telegram Chat ID</label>
-                            <input type="number" id="new-admin-chatid" placeholder="Masalan: 123456789">
+                            <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Ism</label>
+                            <input type="text" id="new-admin-name" placeholder="Masalan: Eldorbek">
                         </div>
                     </div>
                     <button class="mt-4 bg-brand-green hover:bg-green-900 text-white font-bold py-2 px-6 rounded-lg flex items-center gap-2 transition" onclick="addAdmin()">
@@ -175,8 +162,8 @@
                     <table class="w-full text-left border-collapse text-sm">
                         <thead>
                             <tr class="bg-gray-50 border-b border-gray-200 text-gray-700">
-                                <th class="p-3">Username</th>
-                                <th class="p-3">Chat ID</th>
+                                <th class="p-3">Ism</th>
+                                <th class="p-3">Email</th>
                                 <th class="p-3 text-center">Amallar</th>
                             </tr>
                         </thead>
@@ -511,6 +498,13 @@
     </div>
 
 <script>
+        // HTML maxsus belgilarini ekranlash (XSS himoyasi)
+        function esc(v) {
+            return String(v == null ? '' : v)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
         function getFormattedDate() {
             const d = new Date();
             const day = String(d.getDate()).padStart(2, '0');
@@ -519,12 +513,23 @@
             return `${day}.${month}.${year}`;
         }
 
-        let ADMIN_USERS = {};
         let currentAdminUser = '';
-        let generatedTgCode = null;
-        let tgCodeTimeout = null;
+        let currentAdminKey = '';
+        let isSuperAdmin = false;
         let db;
+        let auth;
         let fbReady = false;
+
+        // Email -> baza kaliti ("." belgisi Firebase kalitida taqiqlangan)
+        function emailKey(email) {
+            return String(email || '').trim().toLowerCase().replace(/\./g, ',');
+        }
+
+        function showLoginError(text) {
+            const el = document.getElementById('login-err');
+            el.innerHTML = '<i class="fas fa-exclamation-circle"></i> ' + esc(text);
+            el.classList.add('show');
+        }
 
         // --- FIREBASE INIT BEFORE DOM ---
         if (typeof firebase !== 'undefined' && firebase.apps) {
@@ -532,122 +537,76 @@
                 firebase.initializeApp(firebaseConfig);
             }
             db = firebase.database();
+            auth = firebase.auth();
             fbReady = true;
-
-            // Load dynamic admins early
-            db.ref('admin_users').once('value').then(snap => {
-                if (snap.exists()) {
-                    ADMIN_USERS = snap.val();
-                }
-            }).catch(e => console.error("Adminlarni yuklashda xato:", e));
         }
 
         window.onload = function() {
-            // Check session
-            const session = localStorage.getItem('admin_session');
-            if (session) {
-                const parts = session.split('.');
-                if (parts.length >= 2) {
-                    const ts = parseInt(parts[0]);
-                    const username = parts[1];
-                    const oneDay = 24 * 60 * 60 * 1000;
-                    if (!isNaN(ts) && Date.now() - ts < oneDay) {
-                        currentAdminUser = username;
-                        document.getElementById('login-card').style.display = 'none';
-                        document.getElementById('admin-card').style.display = 'flex';
-                        initAdmin();
-                    } else {
-                        localStorage.removeItem('admin_session');
-                        document.getElementById('login-card').style.display = 'block';
-                    }
-                } else {
-                    localStorage.removeItem('admin_session');
-                    document.getElementById('login-card').style.display = 'block';
-                }
-            } else {
+            localStorage.removeItem('admin_session'); // eski sessiya formati endi ishlatilmaydi
+            if (!fbReady) {
                 document.getElementById('login-card').style.display = 'block';
+                showLoginError("Firebase yuklanmadi. Sahifani yangilang.");
+                return;
             }
+            let adminStarted = false;
+            auth.onAuthStateChanged(async user => {
+                if (!user) {
+                    document.getElementById('admin-card').style.display = 'none';
+                    document.getElementById('login-card').style.display = 'block';
+                    return;
+                }
+                const key = emailKey(user.email);
+                try {
+                    const snap = await db.ref('admins/' + key).once('value');
+                    if (!snap.exists()) {
+                        await auth.signOut();
+                        showLoginError(`${user.email} akkaunti admin ro'yxatida yo'q.`);
+                        return;
+                    }
+                    const info = snap.val() || {};
+                    currentAdminKey = key;
+                    currentAdminUser = info.name || user.email;
+                    isSuperAdmin = info.super === true;
+                    document.getElementById('login-card').style.display = 'none';
+                    document.getElementById('admin-card').style.display = 'flex';
+                    if (!adminStarted) { adminStarted = true; initAdmin(); }
+                } catch (e) {
+                    console.error('Admin tekshiruvida xato:', e);
+                    await auth.signOut();
+                    showLoginError("Ruxsatni tekshirib bo'lmadi. Keyinroq urinib ko'ring.");
+                }
+            });
         };
 
         function doLogin() {
-            const usernameInput = document.getElementById('username').value.trim();
-            const chatId = ADMIN_USERS[usernameInput];
-
-            if (chatId) {
-                generatedTgCode = Math.floor(1000 + Math.random() * 9000).toString();
-                // Bot token obfuscated (base64)
-                const _bt = atob('ODk2NTgwMDcyMjpBQUVYOGk2UmdEdndDTWxYWnVPLXZrMFdpNFM2OXZrZTlGWQ==');
-                const tgText = `🔐 ${usernameInput} nomidan admin panel kirish kodi: ${generatedTgCode}\n\nAgar bu siz bo'lmasangiz, e'tibor bermang.`;
-                
-                fetch(`https://api.telegram.org/bot${_bt}/sendMessage`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ chat_id: chatId, text: tgText })
-                }).catch(console.error);
-
-                if (tgCodeTimeout) clearTimeout(tgCodeTimeout);
-                tgCodeTimeout = setTimeout(() => {
-                    generatedTgCode = null;
-                    alert("Kodning amal qilish muddati tugadi! Iltimos, boshqatdan kiring.");
-                    document.getElementById('step2').style.display = 'none';
-                    document.getElementById('step1').style.display = 'block';
-                    document.getElementById('username').value = '';
-                    document.getElementById('tgcode').value = '';
-                }, 120000);
-
-                document.getElementById('step1').style.display = 'none';
-                document.getElementById('step2').style.display = 'block';
-                document.getElementById('login-err').classList.remove('show');
-            } else {
-                document.getElementById('login-err').innerHTML = '<i class="fas fa-exclamation-circle"></i> Noto\'g\'ri username!';
-                document.getElementById('login-err').classList.add('show');
-            }
-        }
-
-        function verifyCode() {
-            if (!generatedTgCode) {
-                document.getElementById('login-err').innerHTML = '<i class="fas fa-exclamation-circle"></i> Kod muddati tugagan!';
-                document.getElementById('login-err').classList.add('show');
-                return;
-            }
-
-            const codeInput = document.getElementById('tgcode').value;
-            if (codeInput === generatedTgCode) {
-                if (tgCodeTimeout) clearTimeout(tgCodeTimeout);
-                generatedTgCode = null;
-                const usernameInput = document.getElementById('username').value.trim();
-                currentAdminUser = usernameInput;
-                const sessionToken = Date.now() + '.' + usernameInput + '.' + Math.random().toString(36).substring(2, 10);
-                localStorage.setItem('admin_session', sessionToken);
-                
-                document.getElementById('login-card').style.display = 'none';
-                document.getElementById('admin-card').style.display = 'flex';
-                initAdmin();
-            } else {
-                document.getElementById('login-err').innerHTML = '<i class="fas fa-exclamation-circle"></i> Kod noto\'g\'ri!';
-                document.getElementById('login-err').classList.add('show');
-            }
+            if (!fbReady) return;
+            document.getElementById('login-err').classList.remove('show');
+            const provider = new firebase.auth.GoogleAuthProvider();
+            provider.setCustomParameters({ prompt: 'select_account' });
+            auth.signInWithPopup(provider).catch(err => {
+                if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
+                    return auth.signInWithRedirect(provider);
+                }
+                if (err && err.code === 'auth/popup-closed-by-user') return;
+                console.error(err);
+                showLoginError("Google orqali kirib bo'lmadi: " + (err && err.message ? err.message : ''));
+            });
         }
 
         function doLogout() {
-            localStorage.removeItem('admin_session');
-            location.reload();
-        }
-
-        function switchTab(tabId, el) {
-            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-            document.getElementById(tabId).classList.add('active');
-            
-            document.querySelectorAll('.sidebar-item').forEach(c => c.classList.remove('active'));
-            if(el) el.classList.add('active');
+            if (auth) {
+                auth.signOut().finally(() => location.reload());
+            } else {
+                location.reload();
+            }
         }
 
         function initAdmin() {
-            if (currentAdminUser === 'azizbek') {
+            if (isSuperAdmin) {
                 document.getElementById('menu-admins').classList.remove('hidden');
                 loadAdmins();
-            loadVisibility();
             }
+            loadVisibility();
 
             if (!fbReady) {
                 const warn = document.getElementById('admin-fb-status');
@@ -669,75 +628,81 @@
             updateStats();
         }
 
-        // --- ADMINS MANAGEMENT ---
+        // --- ADMINS MANAGEMENT (faqat asosiy adminlar) ---
+        let ADMINS = {};
+
         function loadAdmins() {
-            if (!fbReady || currentAdminUser !== 'azizbek') return;
-            db.ref('admin_users').on('value', snap => {
-                const data = snap.val() || {};
+            if (!fbReady || !isSuperAdmin) return;
+            db.ref('admins').on('value', snap => {
+                ADMINS = snap.val() || {};
                 const tbody = document.getElementById('admins-tbody');
                 if (!tbody) return;
-                tbody.innerHTML = '';
-                
                 let html = '';
-                for (let key in data) {
-                    const isAsosiy = (key === 'azizbek');
+                for (let key in ADMINS) {
+                    const a = ADMINS[key] || {};
+                    const isSelf = key === currentAdminKey;
                     html += `
                         <tr class="hover:bg-gray-50 transition-colors border-b border-gray-100">
-                            <td class="p-3 font-semibold text-gray-800">${key} ${isAsosiy ? '<span class="text-[10px] bg-brand-gold text-white px-2 rounded-full ml-1">Asosiy</span>' : ''}</td>
-                            <td class="p-3 text-gray-600">${data[key]}</td>
+                            <td class="p-3 font-semibold text-gray-800">${esc(a.name || '-')} ${a.super ? '<span class="text-[10px] bg-brand-gold text-white px-2 rounded-full ml-1">Asosiy</span>' : ''}</td>
+                            <td class="p-3 text-gray-600">${esc(a.email || key.replace(/,/g, '.'))}</td>
                             <td class="p-3">
                                 <div class="flex items-center justify-end gap-2">
-                                    <button class="text-blue-500 hover:text-blue-700 p-2 bg-blue-50 rounded-lg transition-colors" onclick="editAdmin(&quot;${key}&quot;, &quot;${data[key]}&quot;)" title="Tahrirlash"><i class="fas fa-edit"></i></button>
-                                    ${!isAsosiy ? `
-                                        <button class="text-red-500 hover:text-red-700 p-2 bg-red-50 rounded-lg transition-colors" onclick="deleteAdmin(&quot;${key}&quot;)" title="O'chirish"><i class="fas fa-trash"></i></button>
-                                    ` : '<span class="text-xs text-gray-400">O\'chirish mumkin emas</span>'}
+                                    <button class="text-blue-500 hover:text-blue-700 p-2 bg-blue-50 rounded-lg transition-colors" data-key="${esc(key)}" onclick="editAdmin(this.dataset.key)" title="Tahrirlash"><i class="fas fa-edit"></i></button>
+                                    ${!isSelf ? `
+                                        <button class="text-red-500 hover:text-red-700 p-2 bg-red-50 rounded-lg transition-colors" data-key="${esc(key)}" onclick="deleteAdmin(this.dataset.key)" title="O'chirish"><i class="fas fa-trash"></i></button>
+                                    ` : '<span class="text-xs text-gray-400">Siz</span>'}
                                 </div>
                             </td>
                         </tr>
                     `;
                 }
-                tbody.innerHTML = html;
+                tbody.innerHTML = html || '<tr><td colspan="3" class="p-4 text-center text-gray-500">Adminlar yo\'q</td></tr>';
             });
         }
 
         function addAdmin() {
-            if (currentAdminUser !== 'azizbek') {
-                alert("Faqat 'azizbek' administratori admin qo'sha oladi!");
+            if (!isSuperAdmin) {
+                alert("Faqat asosiy admin yangi admin qo'sha oladi!");
                 return;
             }
-            const user = document.getElementById('new-admin-username').value.trim();
-            const chatId = document.getElementById('new-admin-chatid').value.trim();
+            const email = document.getElementById('new-admin-email').value.trim().toLowerCase();
+            const name = document.getElementById('new-admin-name').value.trim();
             const msg = document.getElementById('admin-add-ok');
-            if (!user || !chatId) {
-                msg.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Maydonlarni to\'ldiring';
+            if (!email || !name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                msg.innerHTML = '<i class="fas fa-exclamation-triangle"></i> To\'g\'ri email va ismni kiriting';
                 msg.className = "msg error show";
                 return;
             }
-            if (Object.keys(ADMIN_USERS).includes(user)) {
-                msg.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Bu username band!';
+            const key = emailKey(email);
+            if (ADMINS[key]) {
+                msg.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Bu email allaqachon admin!';
                 msg.className = "msg error show";
                 return;
             }
-            if (fbReady) {
-                db.ref('admin_users/' + user).set(chatId).then(() => {
-                    msg.innerHTML = '<i class="fas fa-check-circle"></i> Admin qo\'shildi!';
-                    msg.className = "msg success show";
-                    document.getElementById('new-admin-username').value = '';
-                    document.getElementById('new-admin-chatid').value = '';
-                    setTimeout(() => { msg.classList.remove('show'); }, 3000);
-                });
-            }
+            db.ref('admins/' + key).set({ email, name, super: false }).then(() => {
+                msg.innerHTML = '<i class="fas fa-check-circle"></i> Admin qo\'shildi!';
+                msg.className = "msg success show";
+                document.getElementById('new-admin-email').value = '';
+                document.getElementById('new-admin-name').value = '';
+                setTimeout(() => { msg.classList.remove('show'); }, 3000);
+            }).catch(e => {
+                msg.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Saqlab bo\'lmadi: ' + esc(e.message);
+                msg.className = "msg error show";
+            });
         }
 
-        
-        function editAdmin(username, chatid) {
-            if (currentAdminUser !== 'azizbek') {
-                alert("Faqat 'azizbek' administratori adminlarni tahrirlay oladi!");
+        function editAdmin(key) {
+            if (!isSuperAdmin) {
+                alert("Faqat asosiy admin adminlarni tahrirlay oladi!");
                 return;
             }
-            document.getElementById('edit-admin-username').value = username;
-            document.getElementById('edit-admin-username-display').value = username;
-            document.getElementById('edit-admin-chatid').value = chatid;
+            const a = ADMINS[key] || {};
+            document.getElementById('edit-admin-key').value = key;
+            document.getElementById('edit-admin-email-display').value = a.email || key.replace(/,/g, '.');
+            document.getElementById('edit-admin-name').value = a.name || '';
+            const sup = document.getElementById('edit-admin-super');
+            sup.checked = a.super === true;
+            sup.disabled = key === currentAdminKey; // o'zini asosiylikdan chiqarib qo'ymasligi uchun
             document.getElementById('modal-edit-admin').classList.remove('hidden');
             document.getElementById('modal-edit-admin').classList.add('flex');
         }
@@ -748,13 +713,14 @@
         }
 
         function saveEditAdmin() {
-            const username = document.getElementById('edit-admin-username').value;
-            const chatid = document.getElementById('edit-admin-chatid').value.trim();
-            if(!chatid) return;
-            
-            db.ref('admin_users/' + username).set(chatid).then(() => {
+            const key = document.getElementById('edit-admin-key').value;
+            const name = document.getElementById('edit-admin-name').value.trim();
+            if (!key || !name) return;
+            const updates = { name };
+            if (key !== currentAdminKey) updates.super = document.getElementById('edit-admin-super').checked;
+            db.ref('admins/' + key).update(updates).then(() => {
                 closeEditAdminModal();
-            });
+            }).catch(e => alert("Saqlab bo'lmadi: " + e.message));
         }
         
         function saveVisibility() {
@@ -784,14 +750,24 @@
             });
         }
 
-        function deleteAdmin(username) {
-            if (currentAdminUser !== 'azizbek') {
-                alert("Faqat 'azizbek' administratori adminlarni o'chira oladi!");
+        function deleteAdmin(key) {
+            if (!isSuperAdmin) {
+                alert("Faqat asosiy admin adminlarni o'chira oladi!");
                 return;
             }
-            if (confirm(`Rostdan ham '${username}' adminini o'chirmoqchimisiz?`)) {
-                db.ref('admin_users/' + username).remove();
+            if (key === currentAdminKey) return;
+            const a = ADMINS[key] || {};
+            if (confirm(`Rostdan ham '${a.name || key}' adminini o'chirmoqchimisiz?`)) {
+                db.ref('admins/' + key).remove();
             }
+        }
+
+        function switchTab(tabId, el) {
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            
+            document.querySelectorAll('.sidebar-item').forEach(c => c.classList.remove('active'));
+            if(el) el.classList.add('active');
         }
 
 // ================= PRAYER TIMES =================
@@ -1377,8 +1353,8 @@
                 rowsHtml += `
                     <tr style="border-bottom: 1px solid #ccc;">
                         <td style="padding: 10px 8px; text-align: center; font-weight: bold; font-size: 13pt; width: 40px;">${idx + 1}</td>
-                        <td style="padding: 10px 8px; font-weight: bold; font-size: 13pt; width: 180px; color: #064e3b;">${d.name || 'Яширин'}</td>
-                        <td style="padding: 10px 8px; font-size: 12.5pt; line-height: 1.4; color: #111;">${d.message || d.text || d.msg || '-'}</td>
+                        <td style="padding: 10px 8px; font-weight: bold; font-size: 13pt; width: 180px; color: #064e3b;">${esc(d.name || 'Яширин')}</td>
+                        <td style="padding: 10px 8px; font-size: 12.5pt; line-height: 1.4; color: #111;">${esc(d.message || d.text || d.msg || '-')}</td>
                         <td style="padding: 10px 8px; text-align: center; font-size: 10pt; color: #555; width: 110px;">${dateStr}</td>
                     </tr>
                 `;
@@ -1480,12 +1456,12 @@
                 const item = allSubscriptions[key];
                 if (item.status === 'pending') pendingCount++;
                 if (item.status === 'confirmed') confirmedCount++;
-                totalMoney += (item.total_price || 0);
+                totalMoney += (typeof item.total_price === 'number' ? item.total_price : 0);
 
                 const isDone = item.status === 'confirmed';
                 const dateStr = item.created_at ? new Date(item.created_at).toLocaleDateString('uz-UZ') : '-';
-                const pubs = Array.isArray(item.publications) ? item.publications.join('<br>• ') : (item.publications || '-');
-                const price = item.total_price ? item.total_price.toLocaleString() + " so'm" : '-';
+                const pubs = Array.isArray(item.publications) ? item.publications.map(esc).join('<br>• ') : esc(item.publications || '-');
+                const price = typeof item.total_price === 'number' ? item.total_price.toLocaleString() + " so'm" : '-';
 
                 const tr = document.createElement('tr');
                 tr.style.borderBottom = '1px solid rgba(255,255,255,0.06)';
@@ -1496,15 +1472,15 @@
                 tr.innerHTML = `
                     <td style="padding:12px 10px; text-align:center; color:var(--muted); font-weight:bold;">${idx + 1}</td>
                     <td style="padding:12px 10px; color:var(--muted); font-size:0.75rem;">${dateStr}</td>
-                    <td style="padding:12px 10px; font-weight:700; color:var(--text);">${item.name || '-'}</td>
+                    <td style="padding:12px 10px; font-weight:700; color:var(--text);">${esc(item.name || '-')}</td>
                     <td style="padding:12px 10px;">
-                        <a href="tel:${item.phone}" style="color:var(--gold); text-decoration:none; font-weight:700; display:inline-flex; align-items:center; gap:5px;"><i class="fas fa-phone-alt" style="font-size:0.8rem;"></i> ${item.phone || '-'}</a>
+                        <a href="tel:${esc(item.phone)}" style="color:var(--gold); text-decoration:none; font-weight:700; display:inline-flex; align-items:center; gap:5px;"><i class="fas fa-phone-alt" style="font-size:0.8rem;"></i> ${esc(item.phone || '-')}</a>
                     </td>
                     <td style="padding:12px 10px; line-height:1.4; color:var(--text); font-size:0.8rem;">• ${pubs}</td>
                     <td style="padding:12px 10px; font-weight:700; color:#10b981; font-size:0.9rem;">${price}</td>
                     <td style="padding:12px 10px; font-size:0.8rem; color:var(--muted); line-height:1.3;">
-                        <div style="color:var(--gold); font-weight:600;">${item.delivery_method || '-'}</div>
-                        <div>${item.address || ''}</div>
+                        <div style="color:var(--gold); font-weight:600;">${esc(item.delivery_method || '-')}</div>
+                        <div>${esc(item.address || '')}</div>
                     </td>
                     <td style="padding:12px 10px; text-align:center;">
                         <span style="font-size:0.75rem; padding:4px 10px; border-radius:20px; font-weight:700; display:inline-block; background:${isDone ? 'rgba(16,185,129,0.2)' : 'rgba(245,158,11,0.2)'}; color:${isDone ? '#10b981' : '#f59e0b'}; border:1px solid ${isDone ? 'rgba(16,185,129,0.4)' : 'rgba(245,158,11,0.4)'};">
@@ -1512,10 +1488,10 @@
                         </span>
                     </td>
                     <td style="padding:12px 10px; text-align:center; white-space:nowrap;">
-                        <button onclick="toggleSubStatus('${key}', '${item.status}')" title="${isDone ? 'Kutilmoqdaga qaytarish' : 'Tasdiqlash'}" style="background:${isDone ? 'rgba(16,185,129,0.15)' : 'rgba(212,160,23,0.15)'}; border:1px solid ${isDone ? '#10b981' : 'var(--border)'}; color:${isDone ? '#10b981' : 'var(--gold)'}; padding:7px 12px; border-radius:8px; cursor:pointer; margin-right:6px; font-weight:600; transition:all 0.2s;">
+                        <button onclick="toggleSubStatus('${esc(key)}', '${esc(item.status)}')" title="${isDone ? 'Kutilmoqdaga qaytarish' : 'Tasdiqlash'}" style="background:${isDone ? 'rgba(16,185,129,0.15)' : 'rgba(212,160,23,0.15)'}; border:1px solid ${isDone ? '#10b981' : 'var(--border)'}; color:${isDone ? '#10b981' : 'var(--gold)'}; padding:7px 12px; border-radius:8px; cursor:pointer; margin-right:6px; font-weight:600; transition:all 0.2s;">
                             <i class="fas fa-${isDone ? 'undo' : 'check'}"></i> ${isDone ? 'Bekor' : 'Tasdiqlash'}
                         </button>
-                        <button onclick="deleteSubscription('${key}')" title="O'chirish" style="background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.4); color:#ef4444; padding:7px 10px; border-radius:8px; cursor:pointer; transition:all 0.2s;">
+                        <button onclick="deleteSubscription('${esc(key)}')" title="O'chirish" style="background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.4); color:#ef4444; padding:7px 10px; border-radius:8px; cursor:pointer; transition:all 0.2s;">
                             <i class="fas fa-trash-alt"></i>
                         </button>
                     </td>
@@ -1574,18 +1550,18 @@
             keys.forEach((k, idx) => {
                 const item = allSubscriptions[k];
                 const dateStr = item.created_at ? new Date(item.created_at).toLocaleDateString('uz-UZ') : '-';
-                const pubs = Array.isArray(item.publications) ? item.publications.join(', ') : (item.publications || '-');
-                const price = item.total_price ? item.total_price.toLocaleString() + " so'm" : '-';
+                const pubs = Array.isArray(item.publications) ? item.publications.map(esc).join(', ') : esc(item.publications || '-');
+                const price = typeof item.total_price === 'number' ? item.total_price.toLocaleString() + " so'm" : '-';
                 const statusStr = item.status === 'confirmed' ? 'Tasdiqlandi' : 'Kutilmoqda';
 
                 rowsHtml += `
                     <tr style="border-bottom: 1px solid #ccc;">
                         <td style="padding: 8px; text-align: center;">${idx + 1}</td>
-                        <td style="padding: 8px; font-weight: bold;">${item.name || '-'}</td>
-                        <td style="padding: 8px;">${item.phone || '-'}</td>
+                        <td style="padding: 8px; font-weight: bold;">${esc(item.name || '-')}</td>
+                        <td style="padding: 8px;">${esc(item.phone || '-')}</td>
                         <td style="padding: 8px;">${pubs}</td>
                         <td style="padding: 8px; font-weight: bold;">${price}</td>
-                        <td style="padding: 8px;">${item.delivery_method || ''} (${item.address || ''})</td>
+                        <td style="padding: 8px;">${esc(item.delivery_method || '')} (${esc(item.address || '')})</td>
                         <td style="padding: 8px; text-align: center;">${statusStr}</td>
                         <td style="padding: 8px; text-align: center;">${dateStr}</td>
                     </tr>
@@ -1654,15 +1630,18 @@
                 </button>
             </div>
             <div class="p-4 md:p-6 space-y-4">
-                <input type="hidden" id="edit-admin-username">
+                <input type="hidden" id="edit-admin-key">
                 <div>
-                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Username (O'zgartirib bo'lmaydi)</label>
-                    <input type="text" id="edit-admin-username-display" class="w-full bg-gray-100 border border-gray-200 rounded-lg px-4 py-2 text-gray-700" disabled>
+                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Email (O'zgartirib bo'lmaydi)</label>
+                    <input type="text" id="edit-admin-email-display" class="w-full bg-gray-100 border border-gray-200 rounded-lg px-4 py-2 text-gray-700" disabled>
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Yangi Telegram Chat ID</label>
-                    <input type="text" id="edit-admin-chatid" class="w-full bg-gray-50 border border-gray-200 focus:border-brand-green focus:ring-1 focus:ring-brand-green rounded-lg px-4 py-2 transition-all">
+                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Ism</label>
+                    <input type="text" id="edit-admin-name" class="w-full bg-gray-50 border border-gray-200 focus:border-brand-green focus:ring-1 focus:ring-brand-green rounded-lg px-4 py-2 transition-all">
                 </div>
+                <label class="flex items-center gap-2 text-sm text-gray-700">
+                    <input type="checkbox" id="edit-admin-super"> Asosiy admin (boshqa adminlarni boshqara oladi)
+                </label>
             </div>
             <div class="p-4 md:p-6 bg-gray-50 border-t border-gray-100 flex justify-end gap-2">
                 <button onclick="closeEditAdminModal()" class="px-4 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">Bekor qilish</button>
