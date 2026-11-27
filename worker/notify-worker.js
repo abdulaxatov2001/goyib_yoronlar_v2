@@ -7,6 +7,8 @@
  * Kerakli sozlamalar (Cloudflare → Worker → Settings → Variables and Secrets):
  *   BOT_TOKEN        (Secret)  — @BotFather bergan token
  *   CHAT_IDS         (Secret)  — vergul bilan: 822033965,290803300,8246384946
+ *   DUA_CHAT_IDS     (Text, ixtiyoriy) — duo so'rovlari shu chat(lar)ga ketadi, masalan guruh: -1004404503947
+ *                    Berilmasa, duolar ham CHAT_IDS ga ketadi. Obunalar doim CHAT_IDS ga ketadi.
  *   ALLOWED_ORIGINS  (Text, ixtiyoriy) — vergul bilan. Standart: goyibyoronlar.uz manzillari
  *
  * So'rov formati: POST { "type": "dua" | "subscription", "data": {...} }
@@ -54,15 +56,19 @@ export default {
     try { body = JSON.parse(raw); } catch { return json({ ok: false, error: 'bad_json' }, 400, cors); }
 
     let text;
+    let chatList = env.CHAT_IDS;
     try {
-      if (body && body.type === 'dua') text = formatDua(body.data);
+      if (body && body.type === 'dua') {
+        text = formatDua(body.data);
+        if (env.DUA_CHAT_IDS) chatList = env.DUA_CHAT_IDS;
+      }
       else if (body && body.type === 'subscription') text = formatSubscription(body.data);
       else return json({ ok: false, error: 'bad_type' }, 400, cors);
     } catch (e) {
       return json({ ok: false, error: String(e.message || e) }, 400, cors);
     }
 
-    const chatIds = env.CHAT_IDS.split(',').map(s => s.trim()).filter(Boolean);
+    const chatIds = chatList.split(',').map(s => s.trim()).filter(Boolean);
     const results = await Promise.allSettled(chatIds.map(chatId =>
       fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendMessage`, {
         method: 'POST',
