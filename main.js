@@ -984,6 +984,10 @@ function recordVisitorHit() {
 initFirebaseClient();
 
 // ============ PRAYER TIMES STATE & LOGIC ============
+// Masjid koordinatalari (xarita va aloqa bo'limidagi nuqta). Kunlik vaqtlar va oylik taqvim shundan hisoblanadi.
+const MASJID_LAT = 40.8642127;
+const MASJID_LNG = 71.22714;
+
 let prayerTimes = {
   bomdod: '04:10',
   quyosh: '--:--',
@@ -1074,7 +1078,7 @@ async function loadAladhanApiTimes() {
     const yyyy = d.getFullYear();
     const dateStr = `${dd}-${mm}-${yyyy}`;
 
-    const res = await fetch(`https://api.aladhan.com/v1/timings/${dateStr}?latitude=40.8732&longitude=70.9575&method=3&school=1`);
+    const res = await fetch(`https://api.aladhan.com/v1/timings/${dateStr}?latitude=${MASJID_LAT}&longitude=${MASJID_LNG}&method=3&school=1`);
     const json = await res.json();
     if (json && json.code === 200) {
       const t = json.data.timings;
@@ -1937,7 +1941,7 @@ async function fetchAndRenderMonthlyCalendar(year, month) {
 
   if (!days) {
     try {
-      const res = await fetch(`https://api.aladhan.com/v1/calendar/${year}/${month}?latitude=40.8642127&longitude=71.22714&method=3&school=1`);
+      const res = await fetch(`https://api.aladhan.com/v1/calendar/${year}/${month}?latitude=${MASJID_LAT}&longitude=${MASJID_LNG}&method=3&school=1`);
       const json = await res.json();
       if (json && json.data) {
         days = json.data;
