@@ -1267,7 +1267,7 @@ function loadNews() {
   db.ref('news').on('value', snap => {
     allNews = [];
     if (snap.exists()) {
-      snap.forEach(child => allNews.push({ id: child.key, ...child.val() }));
+      snap.forEach(child => { allNews.push({ id: child.key, ...child.val() }); });
       allNews.reverse();
     }
     renderNews();
@@ -1439,7 +1439,7 @@ function loadSponsors() {
   db.ref('sponsors').on('value', snap => {
     allSponsors = [];
     if (snap.exists()) {
-      snap.forEach(child => allSponsors.push({ id: child.key, ...child.val() }));
+      snap.forEach(child => { allSponsors.push({ id: child.key, ...child.val() }); });
       allSponsors.reverse();
     }
     renderSponsors();
