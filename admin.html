@@ -122,7 +122,7 @@
                     </li>
                     <li><a href="#" onclick="switchTab('tab-dua', this)" class="sidebar-item flex items-center gap-2 md:gap-3 px-4 md:px-6 py-2 md:py-3 text-gray-700 whitespace-nowrap rounded-lg md:rounded-none"><i class="fas fa-hands-praying w-5 text-center"></i> <span class="text-sm md:text-base">Duo So'rovlari</span></a></li>
                     <li><a href="#" onclick="switchTab('tab-news', this)" class="sidebar-item flex items-center gap-2 md:gap-3 px-4 md:px-6 py-2 md:py-3 text-gray-700 whitespace-nowrap rounded-lg md:rounded-none"><i class="fas fa-newspaper w-5 text-center"></i> <span class="text-sm md:text-base">Yangiliklar</span></a></li>
-                    <li><a href="#" onclick="switchTab('tab-sponsors', this)" class="sidebar-item flex items-center gap-2 md:gap-3 px-4 md:px-6 py-2 md:py-3 text-gray-700 whitespace-nowrap rounded-lg md:rounded-none"><i class="fas fa-hand-holding-heart w-5 text-center"></i> <span class="text-sm md:text-base">Homiylar</span></a></li>
+                    <li><a href="#" onclick="switchTab('tab-sponsors', this)" class="sidebar-item flex items-center gap-2 md:gap-3 px-4 md:px-6 py-2 md:py-3 text-gray-700 whitespace-nowrap rounded-lg md:rounded-none"><i class="fas fa-hand-holding-heart w-5 text-center"></i> <span class="text-sm md:text-base">Homiylar va faxriylar</span></a></li>
                     <li><a href="#" onclick="switchTab('tab-team', this)" class="sidebar-item flex items-center gap-2 md:gap-3 px-4 md:px-6 py-2 md:py-3 text-gray-700 whitespace-nowrap rounded-lg md:rounded-none"><i class="fas fa-users w-5 text-center"></i> <span class="text-sm md:text-base">Jamoat</span></a></li>
                     <li><a href="#" onclick="switchTab('tab-gallery', this)" class="sidebar-item flex items-center gap-2 md:gap-3 px-4 md:px-6 py-2 md:py-3 text-gray-700 whitespace-nowrap rounded-lg md:rounded-none"><i class="fas fa-images w-5 text-center"></i> <span class="text-sm md:text-base">Galereya</span></a></li>
                 </ul>
@@ -403,7 +403,7 @@
 
             <!-- TAB: SPONSORS -->
             <div id="tab-sponsors" class="tab-content max-w-4xl">
-                <h2 class="text-xl md:text-2xl font-bold text-gray-800 mb-4">Homiylar</h2>
+                <h2 class="text-xl md:text-2xl font-bold text-gray-800 mb-4">Homiylar va faxriylar</h2>
                 <div class="bg-gray-50 p-4 md:p-6 rounded-xl border border-gray-200 mb-6">
                     <h3 class="font-bold text-brand-green mb-3">Homiy qo'shish</h3>
                     <div class="space-y-3">
@@ -513,6 +513,10 @@
             return `${day}.${month}.${year}`;
         }
 
+        let editingNewsKey = null;   // tahrirlanayotgan yangilik kaliti
+        let editingEventKey = null;  // tahrirlanayotgan homiy kaliti
+        let editingTeamKey = null;   // tahrirlanayotgan jamoat a'zosi kaliti
+        let oldImgUrl = null;        // tahrirlashda avvalgi rasm manzili
         let currentAdminUser = '';
         let currentAdminKey = '';
         let isSuperAdmin = false;
